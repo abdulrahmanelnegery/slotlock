@@ -53,6 +53,31 @@ slips past the lock, the insert fails and is mapped to the same 409.
 booking write calls `Cache::forget` for the exact key rather than waiting for
 the TTL to lapse, so a booking is visible on the next read immediately.
 
+### Code structure
+
+Each layer has one job, and the layers talk through constructor-injected
+classes and interfaces:
+
+```
+HTTP request
+  → ResolveCompany middleware      sets CurrentCompany (request-scoped)
+  → StoreBookingRequest            validates, builds a BookingData DTO
+  → BookingController              thin: calls the service, returns a resource
+  → BookingService                 the booking rules and the lock
+      → BookingRepository          interface; EloquentBookingRepository does the SQL
+      → AvailabilityQuery          cached read of booked slots
+  ← DomainException subclasses     mapped to 403 / 409 / 422 in bootstrap/app.php
+```
+
+| Pattern | Where | Why |
+|---|---|---|
+| Service layer | `app/Services/BookingService.php` | The reservation rules live in one class, not in controllers |
+| Repository (interface + Eloquent implementation) | `app/Repositories/`, bound in `AppServiceProvider` | The service depends on what it needs, not on Eloquent; the lock query has one home |
+| Data transfer object | `app/DataTransferObjects/BookingData.php` | A typed, immutable booking request instead of a raw array |
+| Query object + cache-aside | `app/Queries/AvailabilityQuery.php` | Read path kept apart from writes, invalidated on every booking |
+| Global scope + trait | `CompanyScope`, `BelongsToCompany` | Tenant filtering cannot be forgotten on a single query |
+| Exception hierarchy | `app/Exceptions/DomainException.php` and subclasses | Each business failure names its own HTTP status, mapped in one place |
+
 ## The concurrency test
 
 `api/tests/Feature/Booking/DoubleBookingRaceTest.php`
