@@ -192,3 +192,7 @@ The Pest suite talks to a real MySQL database (`mtb_test`) and real Redis;
 
 Laravel API (PHP 8.4, slim skeleton, MySQL 8, Redis, Pest, PHPStan/Larastan
 level 6, Pint) + Angular standalone client (TypeScript, ESLint, Karma/Jasmine).
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Abdulrahman Elnegery.
