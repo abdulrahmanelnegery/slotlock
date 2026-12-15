@@ -79,7 +79,9 @@ export class ApiService {
   }
 
   resources(): Observable<{ data: Resource[] }> {
-    return this.http.get<{ data: Resource[] }>(`${this.base}/resources`, { headers: this.authHeaders() });
+    return this.http.get<{ data: Resource[] }>(`${this.base}/resources`, {
+      headers: this.authHeaders(),
+    });
   }
 
   availability(resourceId: number, date: string): Observable<Availability> {
@@ -106,7 +108,11 @@ export class ApiService {
     return new HttpHeaders({ Authorization: `Bearer ${this.token() ?? ''}` });
   }
 
-  private store(key: string, target: ReturnType<typeof signal<string | null>>, value: string | null): void {
+  private store(
+    key: string,
+    target: ReturnType<typeof signal<string | null>>,
+    value: string | null,
+  ): void {
     target.set(value);
     if (typeof localStorage === 'undefined') {
       return;

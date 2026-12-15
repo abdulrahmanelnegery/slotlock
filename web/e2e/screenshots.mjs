@@ -68,7 +68,11 @@ async function otherHostBooks(page, time, guest) {
   const hour = Number(time.slice(0, 2));
   const res = await fetch(`${API_URL}/bookings`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
     body: JSON.stringify({
       resource_id: table.id,
       branch_id: table.branch_id,
@@ -139,9 +143,7 @@ try {
 
 // The 409 on purpose shows up as a failed request in the console; it is the
 // only error allowed.
-const unexpected = problems.filter(
-  (p) => !(p.includes('409') && p.includes('Conflict')),
-);
+const unexpected = problems.filter((p) => !(p.includes('409') && p.includes('Conflict')));
 if (unexpected.length > 0) {
   console.error(unexpected.join('\n'));
   process.exit(1);

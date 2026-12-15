@@ -138,7 +138,9 @@ input {
   border: 1px solid transparent;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 .btn:disabled {
   cursor: not-allowed;
@@ -327,10 +329,19 @@ input:focus {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 .topbar-out {
   margin-left: auto;
   min-height: 36px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .topbar-inner {
+    gap: 10px;
+    padding: 12px 16px;
+  }
 }
 
 .desk {

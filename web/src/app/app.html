@@ -47,9 +47,7 @@
         }
         <button type="submit" class="btn btn-primary" [disabled]="busy()">Sign in</button>
         <div class="demo-hint">
-          <p>
-            Trying it out? The seeded demo company is <strong>Northwind Hospitality</strong>.
-          </p>
+          <p>Trying it out? The seeded demo company is <strong>Northwind Hospitality</strong>.</p>
           <button type="button" class="btn btn-quiet" (click)="useDemoAccount()">
             Fill in the demo account
           </button>
@@ -90,7 +88,9 @@
           ›
         </button>
         @if (!isToday()) {
-          <button type="button" class="btn btn-quiet" (click)="changeDate(todayValue)">Today</button>
+          <button type="button" class="btn btn-quiet" (click)="changeDate(todayValue)">
+            Today
+          </button>
         }
       </div>
     </section>
