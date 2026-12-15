@@ -97,3 +97,16 @@ jobs:
       - run: npm run lint
 
       - run: npm run build
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the API image
+        run: docker build -t slotlock-api ./api
+
+      - name: The image has PHP 8.4 with pdo_mysql and redis
+        run: docker run --rm slotlock-api php -m | grep -E '^(pdo_mysql|redis)$' | wc -l | grep -qx 2

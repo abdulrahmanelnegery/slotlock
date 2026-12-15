@@ -10,6 +10,29 @@ reads with explicit invalidation. It is a Laravel API with a small Angular
 client that exercises it end to end. A worked example, not a framework: read it,
 lift the parts you need.
 
+## Documentation
+
+| Document | What is in it |
+|---|---|
+| [User stories](docs/USER-STORIES.md) | Who uses it, what they need, the acceptance checks and the test behind each |
+| [Flows](docs/FLOWS.md) | Sequence diagrams: sign in, tenant resolution, booking under a row lock, the race, cache-aside reads |
+| [Architecture](docs/ARCHITECTURE.md) | System diagram, the API's layers, the patterns and where they live |
+| [Data model](docs/DATA-MODEL.md) | ER diagram from the migrations and the keys that matter |
+| [Tests](docs/TESTS.md) | What the 17 tests prove, measured on a real run |
+
+## Screenshots
+
+Captured from the API running locally on seeded demo data (tenants
+"Northwind" and "Acme"); the commands are real and so are the responses.
+
+**Book a slot, then try the same slot again: `201`, then `409`.**
+
+![Booking and conflict](docs/screenshots/api-booking-and-conflict.png)
+
+**Another tenant cannot read the booking, and its report holds only its own.**
+
+![Tenant isolation](docs/screenshots/api-tenant-isolation.png)
+
 ## Why this exists
 
 Booking systems fail in two boring, predictable ways. They leak data across
@@ -99,9 +122,11 @@ vendor/bin/pest tests/Feature/Booking/DoubleBookingRaceTest.php
 
 ## Run
 
+### With Docker for the services, PHP on your machine
+
 ```bash
-# 1. Back the stack with MySQL + Redis
-docker compose up -d
+# 1. MySQL 8 + Redis 7 (also creates the mtb_test database)
+docker compose up -d mysql redis
 
 # 2. API
 cd api
@@ -117,8 +142,41 @@ npm ci
 npm start                    # http://localhost:4200
 ```
 
+### Everything in Docker
+
+`docker compose up -d` also builds and starts the API from `api/Dockerfile`
+on port 8000. Run the key and migration steps inside it once:
+
+```bash
+docker compose up -d
+docker compose exec php sh -c "cp -n .env.example .env && php artisan key:generate && php artisan migrate --seed"
+```
+
+CI builds this image on every push (the `docker image` job).
+
+### Without Docker
+
+Install PHP 8.4 with `pdo_mysql` and `redis`, MySQL 8 and Redis 7 yourself,
+create the `mtb` and `mtb_test` databases, then follow steps 2 and 3 above.
+
 Seeded tokens: `northwind-demo-token` and `acme-demo-token`. Seeded logins:
-`owner@northwind.test` / `owner@acme.test`, password `password`.
+`owner@northwind.test` / `owner@acme.test`, password `password`. These are
+local demo values only.
+
+### Environment
+
+From `api/.env.example`; the defaults work with `docker compose`.
+
+| Variable | Default | Used for |
+|---|---|---|
+| `APP_KEY` | empty, set by `php artisan key:generate` | Laravel encryption key |
+| `APP_URL` | `http://localhost:8000` | Base URL of the API |
+| `DB_HOST`, `DB_PORT` | `127.0.0.1`, `3306` | MySQL |
+| `DB_DATABASE` | `mtb` | App database (tests use `mtb_test`, set in `phpunit.xml`) |
+| `DB_USERNAME`, `DB_PASSWORD` | as in `.env.example` and `docker-compose.yml` | Local MySQL only; set your own anywhere else |
+| `CACHE_STORE` | `redis` | Availability cache |
+| `REDIS_HOST`, `REDIS_PORT` | `127.0.0.1`, `6379` | Redis |
+| `REDIS_CLIENT` | `phpredis` | Needs the `redis` PHP extension |
 
 ### Tests
 
