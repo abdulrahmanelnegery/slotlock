@@ -1,0 +1,149 @@
+name: Page screenshots
+
+# Runs the real API (MySQL + Redis, seeded demo data) and the built web app,
+# walks the main flow in a headless browser and saves page screenshots as a
+# build artifact. Any failed step or browser error turns the job red, so it
+# doubles as an end-to-end smoke test.
+#
+# To refresh the pictures in docs/screenshots/pages, run it by hand
+# (Actions → Page screenshots → Run workflow) with "commit" ticked: it pushes
+# them to a new docs/page-screenshots-<run id> branch to open a PR from.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Push the new screenshots to a branch for a PR
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'api/**'
+      - 'web/**'
+      - '.github/workflows/screenshots.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: page screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # Only the manual run with "commit" pushes; pull requests from forks stay read-only.
+      contents: write
+
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Only the manual run keeps a token in git's config, for the push
+          # step. On pull requests the code under test never sees one.
+          persist-credentials: ${{ github.event_name == 'workflow_dispatch' }}
+
+      - name: Start MySQL with a one-off password
+        run: |
+          DB_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$DB_PASSWORD"
+          echo "DB_PASSWORD=$DB_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name mysql -p 3306:3306 \
+            -e MYSQL_ROOT_PASSWORD="$DB_PASSWORD" -e MYSQL_DATABASE=mtb mysql:8.0
+          for i in $(seq 1 60); do
+            if docker exec -e MYSQL_PWD="$DB_PASSWORD" mysql mysql -uroot -h127.0.0.1 -e 'SELECT 1' mtb >/dev/null 2>&1; then
+              echo "MySQL ready"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs mysql; exit 1
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, redis
+          tools: composer:v2
+          coverage: none
+
+      - name: Start the API with demo data
+        working-directory: api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --seed --force
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/login -H 'Accept: application/json' || true)"
+            if [ "$code" = "422" ]; then echo "API ready"; exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build and serve the web app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          python3 -m http.server 4200 --bind 127.0.0.1 --directory dist/web/browser > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 15); do
+            curl -sf http://127.0.0.1:4200/ >/dev/null && { echo "web ready"; exit 0; }
+            sleep 1
+          done
+          exit 1
+
+      - name: Install the headless browser
+        working-directory: web
+        run: |
+          npm install --no-save playwright@1.66.0
+          npx playwright install --with-deps chromium
+
+      - name: Walk the main flow and take screenshots
+        working-directory: web
+        env:
+          BASE_URL: http://127.0.0.1:4200
+          OUT_DIR: ${{ runner.temp }}/pages
+        run: node e2e/screenshots.mjs
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-screenshots
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: ignore
+
+      - name: Push the screenshots to a new branch
+        if: github.event_name == 'workflow_dispatch' && inputs.commit
+        run: |
+          branch="docs/page-screenshots-${{ github.run_id }}"
+          mkdir -p docs/screenshots/pages
+          rm -f docs/screenshots/pages/*.png
+          cp "$RUNNER_TEMP"/pages/*.png docs/screenshots/pages/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add docs/screenshots/pages
+          git commit -m "docs: refresh page screenshots (run ${{ github.run_id }})"
+          git push origin "$branch"
+          echo "Screenshots pushed to $branch" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Server logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/api.log" || true
+          tail -n 50 api/storage/logs/laravel.log || true
