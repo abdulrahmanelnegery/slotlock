@@ -46,6 +46,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Only the manual run keeps a token in git's config, for the push
+          # step. On pull requests the code under test never sees one.
+          persist-credentials: ${{ github.event_name == 'workflow_dispatch' }}
 
       - name: Start MySQL with a one-off password
         run: |
