@@ -4,8 +4,17 @@ name: Page screenshots
 # walks the main flow in a headless browser and saves page screenshots as a
 # build artifact. Any failed step or browser error turns the job red, so it
 # doubles as an end-to-end smoke test.
+#
+# To refresh the pictures in docs/screenshots/pages, run it by hand
+# (Actions → Page screenshots → Run workflow) with "commit" ticked: it pushes
+# them to a new docs/page-screenshots-<run id> branch to open a PR from.
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Push the new screenshots to a branch for a PR
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'api/**'
@@ -20,6 +29,9 @@ jobs:
     name: page screenshots
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      # Only the manual run with "commit" pushes; pull requests from forks stay read-only.
+      contents: write
 
     services:
       redis:
@@ -110,6 +122,21 @@ jobs:
           name: page-screenshots
           path: ${{ runner.temp }}/pages
           if-no-files-found: ignore
+
+      - name: Push the screenshots to a new branch
+        if: github.event_name == 'workflow_dispatch' && inputs.commit
+        run: |
+          branch="docs/page-screenshots-${{ github.run_id }}"
+          mkdir -p docs/screenshots/pages
+          rm -f docs/screenshots/pages/*.png
+          cp "$RUNNER_TEMP"/pages/*.png docs/screenshots/pages/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add docs/screenshots/pages
+          git commit -m "docs: refresh page screenshots (run ${{ github.run_id }})"
+          git push origin "$branch"
+          echo "Screenshots pushed to $branch" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Server logs on failure
         if: failure()
