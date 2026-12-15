@@ -1,64 +1,219 @@
-<main>
-  <h1>Multi-Tenant Booking</h1>
-
-  @if (!authed()) {
-    <section class="card">
-      <h2>Sign in</h2>
-      <label>Email <input name="email" [(ngModel)]="email" /></label>
-      <label>Password <input name="password" type="password" [(ngModel)]="password" /></label>
-      <button type="button" (click)="login()">Sign in</button>
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-    </section>
-  } @else {
-    <button type="button" class="link" (click)="logout()">Sign out</button>
-
-    <section class="card">
-      <h2>Resources</h2>
-      <ul class="resources">
-        @for (resource of resources(); track resource.id) {
+@if (!authed()) {
+  <div class="signin">
+    <aside class="signin-story">
+      <app-brand [onDark]="true" />
+      <div class="story-body">
+        <p class="eyebrow">Table bookings for restaurant groups</p>
+        <h1 class="story-title">Every table, one booking at a time.</h1>
+        <ul class="story-points">
           <li>
-            <button
-              type="button"
-              [class.active]="selected()?.id === resource.id"
-              (click)="select(resource)"
-            >
-              {{ resource.name }} <span class="muted">(seats {{ resource.capacity }})</span>
-            </button>
+            <strong>No double bookings.</strong>
+            Two hosts can press Book on the same table and hour; one gets it, the other is told
+            straight away.
           </li>
-        } @empty {
-          <li class="muted">No resources.</li>
+          <li>
+            <strong>Your floor only.</strong>
+            Each company signs in to its own tables and bookings and never sees another's.
+          </li>
+          <li>
+            <strong>Fast on a busy night.</strong>
+            Availability is cached and cleared the moment a table is booked.
+          </li>
+        </ul>
+      </div>
+      <p class="story-foot">slotlock · Laravel API with an Angular front desk</p>
+    </aside>
+
+    <section class="signin-panel" aria-labelledby="signin-title">
+      <form class="signin-form" (ngSubmit)="login()">
+        <h2 id="signin-title">Sign in</h2>
+        <p class="muted">Open your company's front desk.</p>
+        <label>
+          <span>Work email</span>
+          <input name="email" type="email" autocomplete="username" [(ngModel)]="email" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            [(ngModel)]="password"
+            required
+          />
+        </label>
+        @if (signInError()) {
+          <p class="notice notice-error" role="alert">{{ signInError() }}</p>
         }
-      </ul>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">Sign in</button>
+        <div class="demo-hint">
+          <p>Trying it out? The seeded demo company is <strong>Northwind Hospitality</strong>.</p>
+          <button type="button" class="btn btn-quiet" (click)="useDemoAccount()">
+            Fill in the demo account
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+} @else {
+  <header class="topbar">
+    <div class="topbar-inner">
+      <app-brand />
+      @if (companyName()) {
+        <span class="company">{{ companyName() }}</span>
+      }
+      <button type="button" class="btn btn-quiet topbar-out" (click)="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <main class="desk">
+    <section class="daybar" aria-label="Service day">
+      <div>
+        <p class="eyebrow">Service day</p>
+        <h1 class="day-title">{{ dateLabel() }}</h1>
+      </div>
+      <div class="day-controls">
+        <button type="button" class="btn btn-icon" (click)="stepDay(-1)" aria-label="Previous day">
+          ‹
+        </button>
+        <input
+          class="day-input"
+          name="date"
+          type="date"
+          [ngModel]="date()"
+          (ngModelChange)="changeDate($event)"
+          aria-label="Pick a date"
+        />
+        <button type="button" class="btn btn-icon" (click)="stepDay(1)" aria-label="Next day">
+          ›
+        </button>
+        @if (!isToday()) {
+          <button type="button" class="btn btn-quiet" (click)="changeDate(todayValue)">
+            Today
+          </button>
+        }
+      </div>
     </section>
 
-    @if (selected(); as resource) {
-      <section class="card">
-        <h2>{{ resource.name }} availability</h2>
-        <label>Date <input name="date" type="date" [(ngModel)]="date" (change)="refreshAvailability()" /></label>
-
-        <p>Booked slots:</p>
-        <ul class="slots">
-          @for (slot of bookedSlots(); track slot) {
-            <li>{{ slot }}</li>
+    <div class="desk-grid">
+      <section class="tables" aria-labelledby="tables-title">
+        <h2 id="tables-title" class="section-title">Tables</h2>
+        <ul class="table-list">
+          @for (table of resources(); track table.id) {
+            <li>
+              <button
+                type="button"
+                class="table-card"
+                [class.is-active]="selected()?.id === table.id"
+                [attr.aria-pressed]="selected()?.id === table.id"
+                (click)="select(table)"
+              >
+                <span class="table-name">{{ table.name }}</span>
+                <span class="table-meta">
+                  Seats {{ table.capacity }} ·
+                  @if (bookedCount(table) === 0) {
+                    open all day
+                  } @else {
+                    {{ bookedCount(table) }} booked
+                  }
+                </span>
+              </button>
+            </li>
           } @empty {
-            <li class="muted">Nothing booked for this date.</li>
+            <li class="muted">No tables yet.</li>
           }
         </ul>
-
-        <h3>Book a slot</h3>
-        <label>Time <input name="slotTime" type="time" step="3600" [(ngModel)]="slotTime" /></label>
-        <label>Name <input name="customerName" [(ngModel)]="customerName" /></label>
-        <button type="button" (click)="book()">Book</button>
-
-        @if (message()) {
-          <p class="ok">{{ message() }}</p>
-        }
-        @if (error()) {
-          <p class="error">{{ error() }}</p>
-        }
       </section>
-    }
-  }
-</main>
+
+      @if (selected(); as table) {
+        <section class="slots" aria-labelledby="slots-title">
+          <div class="slots-head">
+            <h2 id="slots-title" class="section-title">{{ table.name }} availability</h2>
+            <span class="muted small">{{ freeCount() }} of {{ daySlots().length }} hours free</span>
+          </div>
+          <ol class="slot-grid">
+            @for (slot of daySlots(); track slot.time) {
+              <li>
+                <button
+                  type="button"
+                  class="slot"
+                  [class.is-booked]="slot.booked"
+                  [class.is-chosen]="chosenTime() === slot.time"
+                  [disabled]="slot.booked"
+                  [attr.aria-label]="slot.time + (slot.booked ? ' booked' : ' free')"
+                  (click)="choose(slot)"
+                >
+                  <span class="slot-time">{{ slot.time }}</span>
+                  <span class="slot-state">
+                    @if (slot.booked) {
+                      <svg viewBox="0 0 16 16" aria-hidden="true" class="slot-lock">
+                        <path d="M5 7V5a3 3 0 0 1 6 0v2" />
+                        <rect x="3" y="7" width="10" height="7" rx="1.5" />
+                      </svg>
+                      Booked
+                    } @else {
+                      Free
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+
+          <form class="book-form" (ngSubmit)="book()">
+            @if (chosenTime(); as time) {
+              <p class="book-summary">
+                Hold <strong>{{ table.name }}</strong> at <strong>{{ time }}</strong> on
+                {{ dateLabel() }}
+              </p>
+            } @else {
+              <p class="book-summary muted">Pick a free hour to book it.</p>
+            }
+            <label>
+              <span>Guest name</span>
+              <input
+                name="customerName"
+                [(ngModel)]="customerName"
+                placeholder="Name on the booking"
+                autocomplete="off"
+              />
+            </label>
+            <button type="submit" class="btn btn-primary" [disabled]="!chosenTime() || busy()">
+              @if (chosenTime(); as time) {
+                Book {{ time }}
+              } @else {
+                Book
+              }
+            </button>
+          </form>
+
+          @if (notice(); as n) {
+            <p
+              class="notice"
+              [class.notice-ok]="n.kind === 'ok'"
+              [class.notice-error]="n.kind === 'error'"
+              role="status"
+            >
+              {{ n.text }}
+            </p>
+          }
+        </section>
+      }
+
+      <section class="day-list" aria-labelledby="day-list-title">
+        <h2 id="day-list-title" class="section-title">Bookings this day</h2>
+        <ul class="booking-list">
+          @for (b of dayBookings(); track b.id) {
+            <li class="booking-row">
+              <span class="booking-time">{{ b.time }}</span>
+              <span class="booking-guest">{{ b.guest }}</span>
+              <span class="booking-table">{{ b.table }} · #{{ b.id }}</span>
+            </li>
+          } @empty {
+            <li class="muted small">No bookings yet for this day.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  </main>
+}

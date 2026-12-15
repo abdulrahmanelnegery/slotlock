@@ -116,6 +116,7 @@ jobs:
         working-directory: web
         env:
           BASE_URL: http://127.0.0.1:4200
+          API_URL: http://127.0.0.1:8000/api
           OUT_DIR: ${{ runner.temp }}/pages
         run: node e2e/screenshots.mjs
 
