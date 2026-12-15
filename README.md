@@ -1,14 +1,15 @@
 # slotlock
 
-Multi-tenant booking API with a concurrency-safe reservation path. Laravel plus a small Angular client.
+Table bookings for restaurant groups: a multi-tenant Laravel API with a concurrency-safe reservation path, and an Angular front desk that hosts book tables from.
 
 [![CI](https://github.com/abdulrahmanelnegery/slotlock/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulrahmanelnegery/slotlock/actions/workflows/ci.yml)
 
 A reference implementation of three things a booking backend has to get right:
 multi-tenant isolation, a concurrency-safe reservation path, and cache-aside
 reads with explicit invalidation. It is a Laravel API with a small Angular
-client that exercises it end to end. A worked example, not a framework: read it,
-lift the parts you need.
+front desk that hosts use on a service day: pick a date, see every table's
+free and booked hours, and book a guest in. A worked example, not a framework:
+read it, lift the parts you need.
 
 ## Documentation
 
@@ -21,6 +22,41 @@ lift the parts you need.
 | [Tests](docs/TESTS.md) | What the 17 tests prove, measured on a real run |
 
 ## Screenshots
+
+### The front desk
+
+Captured by Playwright from the real web app against the real API on seeded
+demo data (`web/e2e/screenshots.mjs`, run by the Page screenshots workflow).
+
+**Sign in.** The demo button fills in the seeded Northwind account.
+
+![Sign in](docs/screenshots/pages/01-sign-in.png)
+
+**The service day.** Each table's hours from 12:00 to 22:00, free or booked, and every booking that day.
+
+![Service day](docs/screenshots/pages/02-floor.png)
+
+**Pick a free hour and name the guest.**
+
+![Pick a time](docs/screenshots/pages/03-pick-a-time.png)
+
+**Booked.** The hour locks and the booking joins the day's list.
+
+![Booked](docs/screenshots/pages/04-booked.png)
+
+**Two hosts, one hour.** Another host books 21:00 on Table 1 first; this host's
+attempt gets the API's `409` and the hour shows as taken.
+
+![Slot taken](docs/screenshots/pages/05-slot-taken.png)
+
+On a phone:
+
+<p>
+  <img src="docs/screenshots/pages/mobile-01-sign-in.png" alt="Sign in on a phone" width="260">
+  <img src="docs/screenshots/pages/mobile-02-floor.png" alt="Service day on a phone" width="260">
+</p>
+
+### The API
 
 Captured from the API running locally on seeded demo data (tenants
 "Northwind" and "Acme"); the commands are real and so are the responses.

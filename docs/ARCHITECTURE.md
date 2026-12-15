@@ -7,7 +7,7 @@ client in `web/`. MySQL holds the data and Redis holds the availability cache.
 
 ```mermaid
 flowchart LR
-    U["Venue staff<br/>(browser)"] --> W["Angular client<br/>web/ :4200"]
+    U["Venue staff<br/>(browser)"] --> W["Angular front desk<br/>web/ :4200"]
     W -- "JSON over HTTP<br/>Bearer company token" --> A["Laravel API<br/>api/ :8000"]
     C["curl / other clients"] --> A
     A -- "bookings, resources,<br/>row locks" --> M[("MySQL 8")]

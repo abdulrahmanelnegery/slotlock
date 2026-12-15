@@ -112,14 +112,20 @@ cross-branch report").
 
 ## 8. Use it from a browser
 
-> As **venue staff**, I want a simple screen to sign in, pick a resource and a
-> date, see what is booked and book a slot, so that I do not need curl.
+> As **venue staff** at the front desk, I want to sign in, pick a day and a
+> table, see which hours are free and book a guest in, so that I do not need curl.
 
 Acceptance criteria:
 
-- The Angular client in `web/` signs in, lists resources, shows the booked
-  slots for the chosen date and books a one-hour slot.
-- A `409` shows "That slot is already taken. Pick another time."; any other
-  failure shows "Booking failed.".
+- The front desk in `web/` signs in to the staff member's own company and shows
+  the company's name, its tables with seats and how many hours are booked.
+- The chosen day shows each table's hours from 12:00 to 22:00 as free or booked,
+  and every booking that day with its time, guest, table and booking number.
+- Picking a free hour and a guest name books it; the hour then shows as booked.
+- A `409` shows "21:00 on Table 1 is already taken. Pick another time." (with
+  the real hour and table) and refreshes the day; any other failure shows "The
+  booking did not go through. Try again.".
 
-Built in `web/src/app/app.ts` and `api.service.ts`.
+Built in `web/src/app/app.ts`, `slots.ts` and `api.service.ts`; the page
+screenshots in the README come from `web/e2e/screenshots.mjs`, which books
+through this screen and makes a second host take an hour first to show the `409`.
