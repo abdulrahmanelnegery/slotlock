@@ -1,1 +1,541 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * slotlock front desk.
+ * Ink navy for structure, signal green for a confirmed hold, a warm red for a
+ * slot someone else just took. IBM Plex is bundled (no font requests), with
+ * Plex Mono for clock times so the hours line up in columns.
+ */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+
+:root {
+  --ink-950: #0b1324;
+  --ink-900: #121c33;
+  --ink-800: #1d2945;
+  --ink-600: #3d4a66;
+  --ink-500: #5a6680;
+  --ink-300: #a4adbf;
+  --line: #e2e6ee;
+  --paper: #f5f6f9;
+  --surface: #ffffff;
+  --signal-700: #08734f;
+  --signal-600: #0b8a5f;
+  --signal-100: #dcf3e9;
+  --signal-50: #effaf5;
+  --taken-700: #b4351f;
+  --taken-50: #fdf0ec;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(11 19 36 / 6%), 0 4px 14px rgb(11 19 36 / 5%);
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-900);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.muted {
+  color: var(--ink-500);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+/* Brand */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.mark-tile {
+  fill: var(--ink-900);
+}
+.mark-shackle {
+  fill: none;
+  stroke: var(--signal-600);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.mark-body {
+  fill: #fff;
+}
+.mark-slot {
+  fill: var(--signal-600);
+}
+.brand-word {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink-950);
+}
+.brand-lock {
+  color: var(--signal-600);
+}
+.brand-on-dark .brand-word {
+  color: #fff;
+}
+.brand-on-dark .mark-tile {
+  fill: #fff;
+}
+.brand-on-dark .mark-body {
+  fill: var(--ink-900);
+}
+
+/* Buttons and fields */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.btn-primary {
+  background: var(--ink-900);
+  color: #fff;
+}
+.btn-primary:not(:disabled):hover {
+  background: var(--ink-800);
+}
+.btn-quiet {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink-800);
+}
+.btn-quiet:hover {
+  border-color: var(--ink-300);
+}
+.btn-icon {
+  width: 40px;
+  padding: 0;
+  font-size: 20px;
+  background: var(--surface);
+  border-color: var(--line);
+}
+:focus-visible {
+  outline: 2px solid var(--signal-600);
+  outline-offset: 2px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+input {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 15px;
+}
+input:focus {
+  border-color: var(--signal-600);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--signal-100);
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.notice-ok {
+  background: var(--signal-50);
+  color: var(--signal-700);
+  border: 1px solid var(--signal-100);
+}
+.notice-error {
+  background: var(--taken-50);
+  color: var(--taken-700);
+  border: 1px solid #f6d3c9;
+}
+
+/* Sign in */
+.signin {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 1fr;
+}
+.signin-story {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 28px 24px;
+  background: var(--ink-950);
+  color: #d5dbe7;
+}
+.story-body {
+  display: grid;
+  gap: 16px;
+}
+.story-body .eyebrow {
+  color: #7fd6b2;
+}
+.story-title {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.story-points {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.story-points li {
+  padding-left: 14px;
+  border-left: 2px solid var(--signal-600);
+}
+.story-points strong {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+}
+.story-foot {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--ink-300);
+}
+.signin-panel {
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+.signin-form {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 380px;
+}
+.signin-form h2 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.signin-form .muted {
+  margin-top: -10px;
+}
+.demo-hint {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px dashed var(--ink-300);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--ink-600);
+}
+
+@media (min-width: 900px) {
+  .signin {
+    grid-template-columns: minmax(380px, 5fr) 6fr;
+  }
+  .signin-story {
+    padding: 40px 48px;
+  }
+  .story-body {
+    margin-top: 12vh;
+  }
+  .story-title {
+    font-size: 40px;
+  }
+}
+
+/* Signed-in shell */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 12px 20px;
+}
+.company {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-out {
+  margin-left: auto;
+  min-height: 36px;
+}
+
+.desk {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+.daybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.day-title {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.day-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.day-input {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.desk-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+}
+.tables,
+.slots,
+.day-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+}
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.table-list,
+.booking-list,
+.slot-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.table-list {
+  display: grid;
+  gap: 8px;
+}
+.table-card {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.table-card:hover {
+  border-color: var(--ink-300);
+}
+.table-card.is-active {
+  border-color: var(--ink-900);
+  box-shadow: inset 3px 0 0 var(--signal-600);
+}
+.table-name {
+  font-weight: 600;
+}
+.table-meta {
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.slots-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.slot {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid var(--signal-100);
+  background: var(--signal-50);
+  cursor: pointer;
+}
+.slot:hover {
+  border-color: var(--signal-600);
+}
+.slot-time {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 500;
+}
+.slot-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--signal-700);
+}
+.slot.is-chosen {
+  background: var(--signal-600);
+  border-color: var(--signal-600);
+  color: #fff;
+}
+.slot.is-chosen .slot-state {
+  color: #fff;
+}
+.slot.is-booked {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink-500);
+  cursor: not-allowed;
+}
+.slot.is-booked .slot-state {
+  color: var(--ink-500);
+}
+.slot-lock {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.book-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.book-summary {
+  font-size: 14px;
+}
+.slots .notice {
+  margin-top: 14px;
+}
+
+.booking-list {
+  display: grid;
+}
+.booking-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.booking-row:last-child {
+  border-bottom: 0;
+}
+.booking-time {
+  grid-row: span 2;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-600);
+  padding-top: 1px;
+}
+.booking-guest {
+  font-weight: 500;
+}
+.booking-table {
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+@media (min-width: 720px) {
+  .book-form {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+  .book-summary {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1000px) {
+  .desk-grid {
+    grid-template-columns: 240px 1fr 280px;
+    align-items: start;
+  }
+}

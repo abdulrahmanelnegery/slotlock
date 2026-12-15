@@ -35,7 +35,18 @@ export interface NewBooking {
   slot_end: string;
 }
 
+export interface Company {
+  id: number;
+  name: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  company?: Company;
+}
+
 const TOKEN_KEY = 'mtb.token';
+const COMPANY_KEY = 'mtb.company';
 
 /**
  * Thin wrapper over the booking API. Holds the tenant token from /login and
@@ -45,20 +56,26 @@ const TOKEN_KEY = 'mtb.token';
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
-  readonly token = signal<string | null>(this.readToken());
+  readonly token = signal<string | null>(this.read(TOKEN_KEY));
+  /** The signed-in company's name, shown in the header. */
+  readonly companyName = signal<string | null>(this.read(COMPANY_KEY));
 
   isAuthenticated(): boolean {
     return this.token() !== null;
   }
 
-  login(email: string, password: string): Observable<{ token: string }> {
-    return this.http
-      .post<{ token: string }>(`${this.base}/login`, { email, password })
-      .pipe(tap((res) => this.storeToken(res.token)));
+  login(email: string, password: string): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(`${this.base}/login`, { email, password }).pipe(
+      tap((res) => {
+        this.store(TOKEN_KEY, this.token, res.token);
+        this.store(COMPANY_KEY, this.companyName, res.company?.name ?? null);
+      }),
+    );
   }
 
   logout(): void {
-    this.storeToken(null);
+    this.store(TOKEN_KEY, this.token, null);
+    this.store(COMPANY_KEY, this.companyName, null);
   }
 
   resources(): Observable<{ data: Resource[] }> {
@@ -72,6 +89,13 @@ export class ApiService {
     );
   }
 
+  /** Every booking of the signed-in company, newest slot first. */
+  bookings(): Observable<{ data: Booking[] }> {
+    return this.http.get<{ data: Booking[] }>(`${this.base}/bookings`, {
+      headers: this.authHeaders(),
+    });
+  }
+
   book(payload: NewBooking): Observable<{ data: Booking }> {
     return this.http.post<{ data: Booking }>(`${this.base}/bookings`, payload, {
       headers: this.authHeaders(),
@@ -82,19 +106,19 @@ export class ApiService {
     return new HttpHeaders({ Authorization: `Bearer ${this.token() ?? ''}` });
   }
 
-  private storeToken(token: string | null): void {
-    this.token.set(token);
+  private store(key: string, target: ReturnType<typeof signal<string | null>>, value: string | null): void {
+    target.set(value);
     if (typeof localStorage === 'undefined') {
       return;
     }
-    if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
+    if (value) {
+      localStorage.setItem(key, value);
     } else {
-      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(key);
     }
   }
 
-  private readToken(): string | null {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(TOKEN_KEY);
+  private read(key: string): string | null {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
   }
 }

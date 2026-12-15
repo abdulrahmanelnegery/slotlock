@@ -10,9 +10,8 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:4200';
+const API_URL = process.env.API_URL ?? 'http://127.0.0.1:8000/api';
 const OUT_DIR = process.env.OUT_DIR ?? 'e2e/screenshots';
-// Demo owner created by api/database/seeders/DatabaseSeeder.php.
-const DEMO_EMAIL = 'owner@northwind.test';
 
 const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
@@ -37,25 +36,48 @@ async function shot(page, name) {
   console.log(`saved ${file}`);
 }
 
+function slot(page, time) {
+  return page.locator('.slot-grid').getByRole('button', { name: new RegExp(`^${time} `) });
+}
+
+// Signs in with the demo owner the API's DatabaseSeeder creates.
 async function signIn(page) {
   await page.goto(BASE_URL);
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();
-  await page.locator('input[name="email"]').fill(DEMO_EMAIL);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: /Table 1/ }).waitFor();
-}
-
-async function openTable1(page) {
-  await page.getByRole('button', { name: /Table 1/ }).click();
+  await page.getByRole('button', { name: 'Fill in the demo account' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('heading', { name: 'Table 1 availability' }).waitFor();
-  // The seeder books Table 1 today at 19:00, so the list must not be empty.
-  await page.locator('ul.slots li:not(.muted)').first().waitFor();
+  // The seeder books Table 1 today at 19:00.
+  await slot(page, '19:00').and(page.locator('.is-booked')).waitFor();
 }
 
-async function bookAt(page, time, name) {
-  await page.locator('input[name="slotTime"]').fill(time);
-  await page.locator('input[name="customerName"]').fill(name);
-  await page.getByRole('button', { name: 'Book', exact: true }).click();
+async function bookAt(page, time, guest) {
+  await slot(page, time).click();
+  await page.locator('input[name="customerName"]').fill(guest);
+  await page.getByRole('button', { name: `Book ${time}` }).click();
+}
+
+// A second host, signed in on another device, books a slot through the API.
+async function otherHostBooks(page, time, guest) {
+  const token = await page.evaluate(() => localStorage.getItem('mtb.token'));
+  const date = await page.locator('input[name="date"]').inputValue();
+  const tables = await fetch(`${API_URL}/resources`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  });
+  const table = (await tables.json()).data[0];
+  const hour = Number(time.slice(0, 2));
+  const res = await fetch(`${API_URL}/bookings`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      resource_id: table.id,
+      branch_id: table.branch_id,
+      customer_name: guest,
+      slot_start: `${date}T${time}:00`,
+      slot_end: `${date}T${String(hour + 1).padStart(2, '0')}:00:00`,
+    }),
+  });
+  if (res.status !== 201) problems.push(`other host's booking returned ${res.status}`);
 }
 
 async function desktopFlow(browser) {
@@ -66,24 +88,31 @@ async function desktopFlow(browser) {
   await shot(page, '01-sign-in');
 
   await signIn(page);
-  await shot(page, '02-resources');
+  await shot(page, '02-floor');
 
-  await openTable1(page);
-  await shot(page, '03-availability');
+  await slot(page, '20:00').click();
+  await page.locator('input[name="customerName"]').fill('Nour Salem');
+  await shot(page, '03-pick-a-time');
 
-  await bookAt(page, '20:00', 'Demo Guest');
-  await page.locator('p.ok').waitFor();
-  await page.getByText(/20:00/).first().waitFor();
+  await page.getByRole('button', { name: 'Book 20:00' }).click();
+  await page.locator('.notice-ok').waitFor();
+  await slot(page, '20:00').and(page.locator('.is-booked')).waitFor();
+  await page.locator('.booking-row', { hasText: 'Nour Salem' }).waitFor();
   await shot(page, '04-booked');
 
-  // 19:00 is the seeded booking: the API answers 409 and the page says so.
+  // Two hosts, one table: this page still shows 21:00 as free while another
+  // host takes it. The API answers 409 and the page says so.
+  await slot(page, '21:00').click();
+  await otherHostBooks(page, '21:00', 'Yusuf Demir');
   const conflict = page.waitForResponse(
     (res) => res.url().endsWith('/api/bookings') && res.request().method() === 'POST',
   );
-  await bookAt(page, '19:00', 'Second Guest');
+  await page.locator('input[name="customerName"]').fill('Mina Gerges');
+  await page.getByRole('button', { name: 'Book 21:00' }).click();
   const res = await conflict;
   if (res.status() !== 409) problems.push(`expected 409 for a taken slot, got ${res.status()}`);
-  await page.locator('p.error').waitFor();
+  await page.locator('.notice-error').waitFor();
+  await slot(page, '21:00').and(page.locator('.is-booked')).waitFor();
   await shot(page, '05-slot-taken');
 
   await context.close();
@@ -95,8 +124,7 @@ async function mobileFlow(browser) {
   await page.getByRole('heading', { name: 'Sign in' }).waitFor();
   await shot(page, 'mobile-01-sign-in');
   await signIn(page);
-  await openTable1(page);
-  await shot(page, 'mobile-02-availability');
+  await shot(page, 'mobile-02-floor');
   await context.close();
 }
 

@@ -17,11 +17,23 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->seedTenant('Northwind Hospitality', 'northwind-demo-token', 'owner@northwind.test');
-        $this->seedTenant('Acme Reservations', 'acme-demo-token', 'owner@acme.test');
+        // Demo guests only. Each entry: table index, start hour today, name.
+        $this->seedTenant('Northwind Hospitality', 'northwind-demo-token', 'owner@northwind.test', [
+            [0, 19, 'Layla Haddad'],
+            [2, 13, 'Karim Mansour'],
+            [2, 20, 'Sofia Marin'],
+            [3, 21, 'Daniel Okafor'],
+        ]);
+        $this->seedTenant('Acme Reservations', 'acme-demo-token', 'owner@acme.test', [
+            [0, 19, 'Hana Sato'],
+            [1, 18, 'Tom Becker'],
+        ]);
     }
 
-    private function seedTenant(string $companyName, string $token, string $ownerEmail): void
+    /**
+     * @param  list<array{0: int, 1: int, 2: string}>  $bookings
+     */
+    private function seedTenant(string $companyName, string $token, string $ownerEmail, array $bookings): void
     {
         $company = Company::factory()->create([
             'name' => $companyName,
@@ -49,13 +61,13 @@ class DatabaseSeeder extends Seeder
             )
             ->create();
 
-        $slot = CarbonImmutable::today()->setTime(19, 0);
-
-        Booking::factory()
-            ->for($company)
-            ->for($branch)
-            ->for($resources->first(), 'resource')
-            ->forSlot($slot)
-            ->create(['customer_name' => 'Seeded Guest']);
+        foreach ($bookings as [$table, $hour, $guest]) {
+            Booking::factory()
+                ->for($company)
+                ->for($branch)
+                ->for($resources[$table], 'resource')
+                ->forSlot(CarbonImmutable::today()->setTime($hour, 0))
+                ->create(['customer_name' => $guest]);
+        }
     }
 }
